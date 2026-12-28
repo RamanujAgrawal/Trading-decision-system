@@ -1,0 +1,50 @@
+# QuantEdge 5-Factor Trading Decision System Configuration
+strategy_version: "2.0.0"
+
+data:
+  start_date: "2022-01-01"
+  end_date: "2026-12-20"
+  in_sample_end: "2025-12-31"     # In-sample: 2022-01-01 to 2025-12-31 (~4 years)
+  out_of_sample_start: "2026-01-01" # Unseen holdout: 2026-01-01 to 2026-12-20 (~1 year)
+  min_history_days: 500           # Require at least ~2 years of trading days per stock
+  cache_dir: "data"
+
+factors:
+  # Selected Best 5 Factors based on 7-factor ablation & correlation audit
+  # (cross_asset_macro & attention_fear were evaluated and excluded after hurting IS Sharpe)
+  weights:
+    trend_momentum: 0.25          # Factor 1: Dual EMA trend + 20d momentum
+    mean_reversion: 0.15          # Factor 2: RSI-14 + 20d Z-score (avoids overextended entries)
+    volatility_regime: 0.20       # Factor 3: Trend-aligned ATR% calmness
+    volume_confirmation: 0.15     # Factor 4: Volume ratio vs 20d avg + OBV trend
+    relative_flow: 0.25           # Factor 5 (Bonus): Stock excess return & volume flow vs NIFTY50/Bank
+
+decision:
+  buy_threshold: 0.30             # Composite score >= +0.30 -> BUY (Long)
+  sell_threshold: -0.30           # Composite score <= -0.30 -> SELL (Short)
+  # Scores strictly between (-0.30, +0.30) -> STAY OUT (Flat)
+
+strategy:
+  initial_capital: 1000000.0      # INR 10,00,000 (10 Lakhs)
+  max_open_positions: 10          # Max concurrent long + short positions
+  max_position_pct: 0.12          # Max 12% of equity in any single stock
+  max_portfolio_leverage: 1.0     # Max gross exposure / equity (1.0 = unleveraged)
+  risk_per_trade_pct: 0.01        # Risk 1% of equity per trade (ATR-based sizing)
+  allow_short: true               # Enable both Long (BUY) and Short (SELL)
+  atr_stop_multiplier: 2.5        # Stop distance = 2.5 * ATR(14)
+  max_trade_loss_pct: 0.05        # Hard cap: max 5% loss on any single trade's notional
+  holding_exit_on_neutral: false  # If true, exit when score turns STAY OUT; if false, exit on opposite signal or stop
+
+targets_and_limits:
+  monthly_profit_target_pct: 0.025 # Target: +2.5% per month
+  max_portfolio_drawdown_pct: 0.12 # Kill-switch: halt new trades if drawdown >= 12% from peak
+  cooldown_days_after_halt: 10     # Days in cash before resuming after drawdown halt
+  max_daily_loss_pct: 0.03         # Daily loss limit: pause new entries if day loss >= 3%
+  max_sector_positions: 3          # Sector concentration limit: max 3 positions per sector
+  max_consecutive_losses: 4        # Consecutive loss protection: halve size after 4 losses
+  min_daily_turnover_inr: 50000000 # Liquidity filter: >= INR 5 Cr daily turnover
+
+costs:
+  commission_pct: 0.0005          # 0.05% per side (STT, brokerage, exchange, GST)
+  slippage_pct: 0.0005            # 0.05% per side market impact / slippage
+  short_borrow_annual_pct: 0.02   # 2% annualized borrow/funding cost on short positions
