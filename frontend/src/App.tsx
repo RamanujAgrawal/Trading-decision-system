@@ -53,7 +53,9 @@ function actionBadge(action: string) {
 
 export default function App() {
   const qc = useQueryClient()
-  const [page, setPage] = useState<Page>('Overview')
+  const urlPage = new URLSearchParams(window.location.search).get('page') as Page | null
+  const validPages = NAV_ITEMS.map((n) => n.id)
+  const [page, setPage] = useState<Page>(urlPage && validPages.includes(urlPage) ? urlPage : 'Overview')
   const [selectedTicker, setSelectedTicker] = useState('RELIANCE')
   const [recentTickers, setRecentTickers] = useState<string[]>(['RELIANCE', 'HDFCLIFE', 'TCS'])
   const [searchQuery, setSearchQuery] = useState('')
